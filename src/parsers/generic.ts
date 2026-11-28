@@ -90,7 +90,9 @@ export function WalkForUsers(root: unknown, config: CompiledConfig, fromBlue: bo
 
 				// if someone you follow quotes or retweets a user, don't block the quoted/retweeted user
 				const isQrt =
-					node.legacy?.is_quote_status || node.legacy?.retweeted_status_result !== undefined;
+					node.legacy?.is_quote_status ||
+					node.quoted_status_result !== undefined ||
+					node.legacy?.retweeted_status_result !== undefined;
 				if (config.skipFollowingQrts && isQrt && safeIsFollowing(author)) {
 					const skipped =
 						node.legacy?.retweeted_status_result?.result ?? node.quoted_status_result?.result;

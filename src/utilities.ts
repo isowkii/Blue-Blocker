@@ -265,17 +265,52 @@ export function getScreenName(user: BlueBlockerUser) {
 	return screen_name;
 }
 
+// x keeps moving fields around between legacy, top-level and nested objects. every accessor below checks
+// the old location first and then the newer ones. `||` is intentional: a `false` in an old location
+// shouldn't hide a `true` in a new one.
+
+export function isBlueVerified(user: BlueBlockerUser): boolean {
+	// older responses: is_blue_verified at the top level. newer responses: verification.is_blue_verified
+	return Boolean(user?.is_blue_verified) || Boolean(user?.verification?.is_blue_verified);
+}
+
+export function getVerifiedType(user: BlueBlockerUser): string {
+	// the new location of verified_type hasn't been observed yet, so this also checks verification.verified_type
+	return user?.legacy?.verified_type || user?.verification?.verified_type || '';
+}
+
+export function getAffiliateLabelType(user: BlueBlockerUser): string {
+	return (
+		user?.affiliates_highlighted_label?.label?.userLabelType ||
+		user?.identity_profile_labels_highlighted_label?.label?.userLabelType ||
+		''
+	);
+}
+
+export function getFollowersCount(user: BlueBlockerUser): number {
+	return user?.legacy?.followers_count ?? user?.relationship_counts?.followers ?? 0;
+}
+
 export function isFollowing(user: BlueBlockerUser): boolean {
-	const following = user?.legacy?.following || user?.relationship_perspectives?.following;
-	if (following === undefined) {
+	const candidates = [
+		user?.legacy?.following,
+		user?.relationship_perspectives?.following,
+		user?.is_following,
+	];
+	if (candidates.every(c => c === undefined)) {
 		throw new Error(`Unable to get following status for user ${user.rest_id}`); // if we can't determine following, throw an error. because one of these keys must exist.
 	}
 
-	return following;
+	return candidates.some(c => c === true);
 }
 
 export function isFollowedBy(user: BlueBlockerUser): boolean {
-	return user?.legacy?.followed_by || user?.relationship_perspectives?.followed_by || false; // if we can't determine followed by, assume not followed by
+	return (
+		user?.legacy?.followed_by ||
+		user?.relationship_perspectives?.followed_by ||
+		user?.is_followed_by ||
+		false
+	); // if we can't determine followed by, assume not followed by
 }
 
 export function isBlocking(user: BlueBlockerUser): boolean {

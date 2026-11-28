@@ -41,6 +41,10 @@ import {
 	isFollowedBy,
 	isBlocking,
 	isMuting,
+	isBlueVerified,
+	getVerifiedType,
+	getAffiliateLabelType,
+	getFollowersCount,
 } from './utilities';
 
 // TODO: tbh this file shouldn't even exist anymore and should be
@@ -536,7 +540,15 @@ export async function BlockBlueVerified(user: BlueBlockerUser, config: CompiledC
 		return;
 	}
 
-	const formattedUserName = FormatBlueBlockerUser(user);
+	let formattedUserName: string;
+	try {
+		formattedUserName = FormatBlueBlockerUser(user);
+	} catch (e) {
+		// newer responses include user objects with no name or screen name at all (just ids). we can't
+		// queue those anyway, and throwing here would surface as an unhandled promise rejection
+		console.debug(logstr, `skipped user ${user?.rest_id} because it has no name`, e);
+		return;
+	}
 
 	// set up this funky little function so that we can return to exit early from verified block but continue with other steps
 	const done: boolean = await (async (): Promise<boolean> => {
@@ -550,10 +562,10 @@ export async function BlockBlueVerified(user: BlueBlockerUser, config: CompiledC
 			}
 
 			const hasBlockableVerifiedTypes = blockableVerifiedTypes.has(
-				user.legacy?.verified_type || '',
+				getVerifiedType(user),
 			);
 			const hasBlockableAffiliateLabels = blockableAffiliateLabels.has(
-				user.affiliates_highlighted_label?.label?.userLabelType || '',
+				getAffiliateLabelType(user),
 			);
 
 			// some unified logic so it's not copied in a bunch of places. log everything as debug because it'll be noisy
@@ -589,8 +601,8 @@ export async function BlockBlueVerified(user: BlueBlockerUser, config: CompiledC
 
 			// since we can be fairly certain all user objects will be the same, break this into a separate function
 			if (
-				user.legacy?.verified_type &&
-				!blockableVerifiedTypes.has(user.legacy.verified_type)
+				getVerifiedType(user) &&
+				!blockableVerifiedTypes.has(getVerifiedType(user))
 			) {
 				return false;
 			}
@@ -600,7 +612,7 @@ export async function BlockBlueVerified(user: BlueBlockerUser, config: CompiledC
 			// step 1: is user verified
 			if (
 				!config.skipBlueCheckmark &&
-				(user.is_blue_verified || hasBlockableVerifiedTypes || hasBlockableAffiliateLabels)
+				(isBlueVerified(user) || hasBlockableVerifiedTypes || hasBlockableAffiliateLabels)
 			) {
 				if (
 					// group for skip-verified option
@@ -627,7 +639,7 @@ export async function BlockBlueVerified(user: BlueBlockerUser, config: CompiledC
 				} else if (
 					// verified by follower count
 					config.skip1Mplus &&
-					user.legacy?.followers_count > config.skipFollowerCount
+					getFollowersCount(user) > config.skipFollowerCount
 				) {
 					console.log(
 						logstr,

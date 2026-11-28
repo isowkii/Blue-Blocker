@@ -117,6 +117,22 @@ interface BlueBlockerUser {
 		blocking?: boolean;
 		muting?: boolean;
 	};
+	// newer response shape (seen on x.com in late 2026). legacy is mostly empty in it
+	verification?: {
+		is_blue_verified?: boolean;
+		verified_type?: string; // not observed yet, here in case it moved alongside is_blue_verified
+	};
+	is_following?: boolean;
+	is_followed_by?: boolean;
+	relationship_counts?: {
+		followers?: number;
+		following?: number;
+	};
+	identity_profile_labels_highlighted_label?: {
+		label?: {
+			userLabelType?: string;
+		};
+	};
 }
 
 // extension message types
